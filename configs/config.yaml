@@ -1,0 +1,67 @@
+# ==============================================================================
+# FraudGuard — Configuration Centrale du Projet
+# ==============================================================================
+
+project:
+  name: "FraudGuard"
+  version: "1.0.0"
+  random_state: 42
+
+data:
+  raw_path: "data/raw/creditcard.csv"
+  processed_dir: "data/processed"
+  # Datasets découpés (données brutes avant scaling et feature engineering)
+  train_path: "data/processed/train.csv"
+  val_path: "data/processed/val.csv"
+  test_path: "data/processed/test.csv"
+  # Datasets finaux après feature engineering (time_sin, time_cos) et scaling (Amount)
+  train_preprocessed_path: "data/processed/train_preprocessed.csv"
+  val_preprocessed_path: "data/processed/val_preprocessed.csv"
+  test_preprocessed_path: "data/processed/test_preprocessed.csv"
+  # Proportions cibles par rapport au dataset total
+  test_size: 0.15       # 15 % du total
+  val_size: 0.15        # 15 % du total (Train = 70 %)
+  target_column: "Class"
+
+features:
+  time_column: "Time"
+  amount_column: "Amount"
+  pca_columns_prefix: "V"
+  cycle_period_seconds: 86400   # 24 heures en secondes
+  preprocessor_path: "models/preprocessor.joblib"
+
+models:
+  output_dir: "models"
+  champion_model_path: "models/champion_model.joblib"
+  threshold_path: "models/threshold.json"
+  logistic_regression:
+    max_iter: 1000
+    class_weight: "balanced"
+    C: 0.1
+    solver: "lbfgs"
+  random_forest:
+    n_estimators: 100
+    max_depth: 10
+    class_weight: "balanced_subsample"
+    n_jobs: -1
+  xgboost:
+    n_estimators: 100
+    max_depth: 5
+    learning_rate: 0.1
+    eval_metric: "aucpr"
+
+mlflow:
+  experiment_name: "FraudGuard-Detection"
+  tracking_uri: "mlruns"
+
+api:
+  host: "0.0.0.0"
+  port: 8000
+
+kafka:
+  bootstrap_servers: "localhost:9092"
+  topic_transactions: "banking-transactions"
+  consumer_group: "fraud-detection-group"
+
+database:
+  url: "postgresql://fraudguard:fraudguard123@localhost:5432/fraudguard_db"
