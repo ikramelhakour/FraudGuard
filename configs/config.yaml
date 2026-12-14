@@ -59,9 +59,12 @@ api:
   port: 8000
 
 kafka:
-  bootstrap_servers: "localhost:9092"
-  topic_transactions: "banking-transactions"
+  bootstrap_servers: "127.0.0.1:9092"
+  topic_transactions: "transactions"
+  topic_dlq: "transactions_dlq"
   consumer_group: "fraud-detection-group"
-
-database:
-  url: "postgresql://fraudguard:fraudguard123@localhost:5432/fraudguard_db"
+  api_url: "http://127.0.0.1:8000"
+  interval_seconds: 1.0
+  max_transactions: 10
+  http_timeout: 5.0
+  http_attempts: 3

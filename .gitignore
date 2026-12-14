@@ -1,6 +1,12 @@
 # Python
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
 
 # Virtual environments
 .venv/
@@ -9,20 +15,33 @@ venv/
 # Environment variables and secrets
 .env
 .env.*
+!.env.example
 
 # Jupyter
 .ipynb_checkpoints/
 
 # Data
-data/raw/
-data/processed/
-data/evaluation/
+/data/
+
+# Private documentation
+/docs/
 
 # MLflow
 mlruns/
+mlflow.db
+mlflow.db-*
 
 # Model artifacts
 artifacts/
+/models/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
 
 # IDE
 .vscode/
@@ -31,5 +50,3 @@ artifacts/
 # OS
 .DS_Store
 Thumbs.db
-# Trained models
-/models/ 

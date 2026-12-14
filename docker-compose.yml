@@ -1,0 +1,71 @@
+services:
+  postgres:
+    profiles: ["db"]
+    image: postgres:17-bookworm
+    user: postgres
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      POSTGRES_DB: fraudguard_db
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin_password
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=peer"
+    command: ["postgres", "-c", "hba_file=/etc/postgresql/pg_hba.conf",
+              "-c", "log_parameter_max_length_on_error=0"]
+    secrets: [admin_password, app_password]
+    ports:
+      - "127.0.0.1:${FG_DB_PORT:-55432}:5432"
+    networks: [database]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q -h 127.0.0.1 -U fraudguard_app -d fraudguard_db && psql -U postgres -d fraudguard_db -Atqc 'SELECT 1 FROM fraud.predictions LIMIT 0'"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 10s
+
+  kafka:
+    image: apache/kafka:3.9.1
+    ports:
+      - "127.0.0.1:9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://127.0.0.1:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+  topic:
+    image: apache/kafka:3.9.1
+    depends_on:
+      kafka:
+        condition: service_healthy
+    network_mode: service:kafka
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        for topic in transactions transactions_dlq; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server 127.0.0.1:9092 \
+            --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
+        done
+
+volumes:
+  pgdata:
+networks:
+  database:
+secrets:
+  admin_password:
+    file: ${FG_ADMIN_FILE:-./.env.admin}
+  app_password:
+    environment: FG_DB_PASSWORD
